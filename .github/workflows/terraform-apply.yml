@@ -1,0 +1,56 @@
+name: Terraform Apply
+
+on:
+  push:
+    branches: [main]
+
+env:
+  TF_VERSION: '1.7.0'
+  AWS_REGION: 'us-east-1'
+
+jobs:
+  terraform-apply:
+    name: Terraform Apply
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Init Terraform
+        run: |
+          terraform init \
+            -backend=true \
+            -reconfigure \
+            -backend-config="bucket=${{ secrets.TERRAFORM_STATE_BUCKET }}" \
+            -backend-config="dynamodb_table=${{ secrets.TERRAFORM_DYNAMODB_TABLE }}"
+
+      - name: Validate Configuration
+        run: terraform validate
+
+      - name: Plan Terraform
+        run: terraform plan -no-color
+
+      - name: Manual Approval
+        if: github.ref == 'refs/heads/main'
+        uses: trstringer/manual-approval@v1
+        with:
+          secret: ${{ secrets.GH_APPROVAL_SECRET }}
+          owners: ${{ secrets.APPROVERS }}
+
+      - name: Apply Terraform
+        if: github.ref == 'refs/heads/main'
+        run: terraform apply -auto-approve -no-color

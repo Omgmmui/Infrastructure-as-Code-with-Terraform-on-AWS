@@ -1,0 +1,8 @@
+directory: .
+downloadExternalModules: true
+framework: terraform
+skip-check:
+  - CKV_AWS_149
+  - CKV_AWS_226
+  - CKV2_AWS_6
+soft-fail: true
